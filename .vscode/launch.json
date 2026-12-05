@@ -1,23 +1,29 @@
 {
-    // Use IntelliSense to learn about possible attributes.
-    // Hover to view descriptions of existing attributes.
-    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
-    // https://github.com/formium/dts/issues/577
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "TSDX Jest Tests",
+            "name": "Jest Tests",
             "type": "node",
             "request": "launch",
             "runtimeArgs": [
                 "--inspect-brk",
-                "${workspaceRoot}/node_modules/dts/dist/index.js",
-                "test",
+                "${workspaceRoot}/node_modules/.bin/jest",
                 "--runInBand"
             ],
             "console": "integratedTerminal",
             "internalConsoleOptions": "neverOpen",
             "port": 9229
+        },
+        {
+            "name": "Debug TypeScript",
+            "type": "node",
+            "request": "launch",
+            "program": "${workspaceFolder}/dist/index.js",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "npm: build",
+            "internalConsoleOptions": "neverOpen",
+            "protocol": "inspector",
+            "restart": true
         }
     ]
 }
