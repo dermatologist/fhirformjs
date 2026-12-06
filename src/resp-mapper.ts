@@ -17,12 +17,12 @@ export const FhirJsonResp = (
   schema: FhirForm['schema']
 ): R4.IQuestionnaireResponse => {
   fhirResponse.item?.forEach(function(item, _) {
-    let myProperty =
+    const myProperty =
       typeof item.linkId === 'undefined' ? uuid() : item.linkId.toString();
 
-    let myValue = getObject(formData, myProperty);
+    const myValue = getObject(formData, myProperty);
 
-    let myElement = item.answer?.pop();
+    const myElement = item.answer?.pop();
 
     if (myElement && item.answer) {
       item.answer = item.answer.concat(
@@ -36,9 +36,9 @@ export const FhirJsonResp = (
 
 // https://stackoverflow.com/questions/15523514/find-by-key-deep-in-a-nested-array
 const getObject = function(theObject: Object | Object[], theProperty: string, returnObjects?: boolean) {
-  var result = null;
+  let result = null;
   if (theObject instanceof Array) {
-    for (var i = 0; i < theObject.length; i++) {
+    for (let i = 0; i < theObject.length; i++) {
       // end of the road of value is a string
       if (typeof theObject[i] === "string") {
         break;
@@ -50,7 +50,7 @@ const getObject = function(theObject: Object | Object[], theProperty: string, re
       }
     }
   } else {
-    for (var prop in theObject) {
+    for (const prop in theObject) {
       if (prop === theProperty && (!(theObject[prop] instanceof Object) || returnObjects) ) {
         return theObject[prop];
       }
@@ -70,7 +70,7 @@ const getObject = function(theObject: Object | Object[], theProperty: string, re
 };
 
 const formValueToFhirAnswer = (
-  formDataValue: String | Object,
+  formDataValue: string | Object,
   fhirElement: R4.IQuestionnaireResponse_Answer,
   jsonSchema: FhirForm['schema'],
   linkId: string

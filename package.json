@@ -54,9 +54,6 @@
       "//": "pre-commit lint"
     }
   },
-  "jest": {
-    "testEnvironment": "node"
-  },
   "devDependencies": {
     "@tsconfig/recommended": "^1.0.14",
     "@types/jest": "^30.0.0",
@@ -67,6 +64,7 @@
     "husky": "^9.1.7",
     "jest": "^29.7.0",
     "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
     "ts-mockito": "^2.6.1",
     "typedoc": "^0.28.20",
     "typescript": "^5.9.3"

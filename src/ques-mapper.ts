@@ -12,11 +12,11 @@ import FhirForm from './fhirForm';
 export const FhirJsonForm = (
   fhirQuestionnaire: R4.IQuestionnaire
 ): FhirForm => {
-  let ALL_PROPERTIES: any = {};
-  let requiredProperties: string[] = [];
-  let UISchema: any = {};
+  const ALL_PROPERTIES: any = {};
+  const requiredProperties: string[] = [];
+  const UISchema: any = {};
 
-  let fhirQuestionnaireResponse: R4.IQuestionnaireResponse = {
+  const fhirQuestionnaireResponse: R4.IQuestionnaireResponse = {
     resourceType: 'QuestionnaireResponse',
     item: [],
     status: R4.QuestionnaireResponseStatusKind._inProgress,
@@ -28,9 +28,9 @@ export const FhirJsonForm = (
     // If the item is a group
     if (item.type === R4.Questionnaire_ItemTypeKind._group) {
       // Add legend to the group
-      let groupProperty =
+      const groupProperty =
         typeof item.linkId === 'undefined' ? uuid() : item.linkId.toString();
-      let groupTitle =
+      const groupTitle =
         typeof item.text === 'undefined' ? uuid() : item.text.toString();
 
       UISchema[groupProperty] = {};
@@ -45,7 +45,7 @@ export const FhirJsonForm = (
       if (item.item) groupItems = item.item;
 
       groupItems.forEach(function(groupItem, _) {
-        let myProperty =
+        const myProperty =
           typeof groupItem.linkId === 'undefined'
             ? uuid()
             : groupItem.linkId.toString();
@@ -84,7 +84,7 @@ export const FhirJsonForm = (
 
       // Just push the fields if not a group
     } else {
-      let myProperty =
+      const myProperty =
         typeof item.linkId === 'undefined' ? uuid() : item.linkId.toString();
 
       ALL_PROPERTIES[myProperty] = GetItemProperties(item);
@@ -106,13 +106,13 @@ export const FhirJsonForm = (
     }
   });
 
-  let fhirJsonSchema: FhirJsonSchema = {
+  const fhirJsonSchema: FhirJsonSchema = {
     type: 'object',
     title: fhirQuestionnaire.id?.toString(),
     properties: ALL_PROPERTIES,
     required: requiredProperties,
   };
-  let fhirForm: FhirForm = {
+  const fhirForm: FhirForm = {
     model: fhirQuestionnaireResponse,
     schema: fhirJsonSchema,
     uiSchema: UISchema,
@@ -144,7 +144,7 @@ const GetItemProperties = (item: R4.IQuestionnaire_Item) => {
  * @returns {VueFormGeneratorField}
  */
 const ProcessQuestionnaireItem = (item: R4.IQuestionnaire_Item) => {
-  let ff_field: FhirJsonField = {
+  const ff_field: FhirJsonField = {
     type: GetControlType(item),
     title: item.text?.toString(),
   };
@@ -152,12 +152,12 @@ const ProcessQuestionnaireItem = (item: R4.IQuestionnaire_Item) => {
 };
 
 const GetOptions = (item: R4.IQuestionnaire_Item) => {
-  let enumOptions: (string|number)[] = [];
-  let enumNames: string[] = [];
+  const enumOptions: (string|number)[] = [];
+  const enumNames: string[] = [];
 
   if (typeof item.answerOption !== 'undefined') {
     item.answerOption?.forEach(function(choice, _) {
-      let code =
+      const code =
         typeof choice.valueCoding === 'undefined'
           ? ''
           : GetControlType(item) === 'integer' 
@@ -166,7 +166,7 @@ const GetOptions = (item: R4.IQuestionnaire_Item) => {
 
       enumOptions.push(typeof code === 'undefined' ? '' : code);
 
-      let display = choice.valueCoding?.display?.toString();
+      const display = choice.valueCoding?.display?.toString();
       if (display !== undefined) {
         enumNames.push(display);
       }
@@ -329,14 +329,14 @@ const GetValueType = (item: R4.IQuestionnaire_Item) => {
 };
 
 const CreateResponseItem = (item: R4.IQuestionnaire_Item) => {
-  let responseItem: R4.IQuestionnaireResponse_Item = {
+  const responseItem: R4.IQuestionnaireResponse_Item = {
     linkId: item.linkId,
     text: item.text,
     answer: [],
   };
 
-  var key = GetOnlyValueType(GetValueType(item));
-  let ans: R4.IQuestionnaireResponse_Answer = {};
+  const key = GetOnlyValueType(GetValueType(item));
+  const ans: R4.IQuestionnaireResponse_Answer = {};
 
   switch (item.type) {
     case R4.Questionnaire_ItemTypeKind._choice:
@@ -363,7 +363,7 @@ const CreateResponseItem = (item: R4.IQuestionnaire_Item) => {
  * @returns {sting} just the type
  */
 const GetOnlyValueType = (valueType: string) => {
-  var pieces = valueType.split(/[\s.]+/); // Split on .
+  const pieces = valueType.split(/[\s.]+/); // Split on .
   return pieces[pieces.length - 1];
 };
 
