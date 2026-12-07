@@ -1,4 +1,6 @@
 import { FhirJsonForm, FhirJsonResp } from "../src/index.js";
+import Ajv from "ajv";
+import addFormats from "ajv-formats";
 
 /**
  * Integration test to validate React compatibility with @rjsf/core
@@ -10,6 +12,13 @@ import { FhirJsonForm, FhirJsonResp } from "../src/index.js";
  * 4. Validate the QuestionnaireResponse is FHIR R4 compliant
  */
 describe("React Integration - @rjsf/core compatibility", () => {
+  // Create AJV instance for schema validation with additional keywords allowed
+  const ajv = new Ajv({
+    allErrors: true,
+    strict: false, // Allow additional keywords like "fhir"
+  });
+  addFormats(ajv);
+
   it("should generate schema, uiSchema, and model compatible with React JSON Schema Form", () => {
     // Sample FHIR Questionnaire (similar to testQuestionnaire1.js in the React app)
     const questionnaire: any = {
@@ -98,6 +107,10 @@ describe("React Integration - @rjsf/core compatibility", () => {
     expect(fhirForm.schema.type).toBe("object");
     expect(fhirForm.schema.title).toBe("react-test-questionnaire");
     expect(fhirForm.schema.properties).toBeDefined();
+
+    // Validate schema is valid JSON Schema using AJV
+    const validate = ajv.compile(fhirForm.schema);
+    expect(validate).toBeDefined();
 
     // Validate uiSchema structure
     expect(fhirForm.uiSchema).toBeDefined();
@@ -190,6 +203,17 @@ describe("React Integration - @rjsf/core compatibility", () => {
     );
     expect(questionnaireResponse.item).toBeDefined();
 
+    // Validate form data against schema using AJV
+    const validate = ajv.compile(fhirForm.schema);
+    const valid = validate(formDataFromReact);
+    expect(valid).toBe(true);
+    if (!valid && validate.errors) {
+      console.error(
+        "AJV validation errors:",
+        JSON.stringify(validate.errors, null, 2),
+      );
+    }
+
     // Validate answers are correctly mapped
     const items = questionnaireResponse.item!;
     expect(items.length).toBeGreaterThan(0);
@@ -277,6 +301,10 @@ describe("React Integration - @rjsf/core compatibility", () => {
     expect(level2Props["1.1.1"]).toBeDefined();
     expect(level2Props["1.1.1"].type).toBe("string");
 
+    // Validate schema is valid JSON Schema using AJV
+    const validate = ajv.compile(fhirForm.schema);
+    expect(validate).toBeDefined();
+
     // Simulate nested form data from React
     const nestedFormData = {
       "1": {
@@ -285,6 +313,16 @@ describe("React Integration - @rjsf/core compatibility", () => {
         },
       },
     };
+
+    // Validate nested form data against schema
+    const valid = validate(nestedFormData);
+    expect(valid).toBe(true);
+    if (!valid && validate.errors) {
+      console.error(
+        "AJV validation errors:",
+        JSON.stringify(validate.errors, null, 2),
+      );
+    }
 
     const response = FhirJsonResp(
       fhirForm.model,
