@@ -2,15 +2,20 @@
 
 ## [Unreleased](https://github.com/dermatologist/fhirformjs/tree/HEAD)
 
-[Full Changelog](https://github.com/dermatologist/fhirformjs/compare/1.2.2...HEAD)
+[Full Changelog](https://github.com/dermatologist/fhirformjs/compare/1.2.3...HEAD)
 
 **Merged pull requests:**
 
+- Feature/fix r4 spects 1 [\#242](https://github.com/dermatologist/fhirformjs/pull/242) ([dermatologist](https://github.com/dermatologist))
+- chore\(deps\): bump actions/setup-node from 6.1.0 to 6.3.0 [\#233](https://github.com/dermatologist/fhirformjs/pull/233) ([dependabot[bot]](https://github.com/apps/dependabot))
+- chore\(deps\): bump actions/cache from 5.0.1 to 5.0.3 [\#231](https://github.com/dermatologist/fhirformjs/pull/231) ([dependabot[bot]](https://github.com/apps/dependabot))
 - chore: update Node.js version to 24 and enable trusted publishing wit… [\#227](https://github.com/dermatologist/fhirformjs/pull/227) ([dermatologist](https://github.com/dermatologist))
 - chore: add permissions for trusted publishing in workflow [\#226](https://github.com/dermatologist/fhirformjs/pull/226) ([dermatologist](https://github.com/dermatologist))
 - chore: update bump workflow timeout and max issues; modify publish no… [\#225](https://github.com/dermatologist/fhirformjs/pull/225) ([dermatologist](https://github.com/dermatologist))
 - chore\(deps\): bump actions/cache from 4.3.0 to 5.0.1 [\#223](https://github.com/dermatologist/fhirformjs/pull/223) ([dependabot[bot]](https://github.com/apps/dependabot))
 - chore\(deps\): bump actions/setup-node from 6.0.0 to 6.1.0 [\#222](https://github.com/dermatologist/fhirformjs/pull/222) ([dependabot[bot]](https://github.com/apps/dependabot))
+- chore\(deps-dev\): bump size-limit from 11.2.0 to 12.0.0 [\#221](https://github.com/dermatologist/fhirformjs/pull/221) ([dependabot[bot]](https://github.com/apps/dependabot))
+- chore\(deps-dev\): bump @size-limit/preset-small-lib from 11.2.0 to 12.0.0 [\#220](https://github.com/dermatologist/fhirformjs/pull/220) ([dependabot[bot]](https://github.com/apps/dependabot))
 - chore\(deps\): bump actions/checkout from 5 to 6 [\#219](https://github.com/dermatologist/fhirformjs/pull/219) ([dependabot[bot]](https://github.com/apps/dependabot))
 - chore: update action for automated version bump to use dermatologist'… [\#218](https://github.com/dermatologist/fhirformjs/pull/218) ([dermatologist](https://github.com/dermatologist))
 - chore\(deps\): bump JamesIves/github-pages-deploy-action from 4.7.3 to 4.7.4 [\#217](https://github.com/dermatologist/fhirformjs/pull/217) ([dependabot[bot]](https://github.com/apps/dependabot))
@@ -22,6 +27,10 @@
 - chore\(deps\): bump actions/checkout from 4 to 5 [\#210](https://github.com/dermatologist/fhirformjs/pull/210) ([dependabot[bot]](https://github.com/apps/dependabot))
 - chore\(deps-dev\): bump jest-watch-typeahead from 2.2.2 to 3.0.1 [\#209](https://github.com/dermatologist/fhirformjs/pull/209) ([dependabot[bot]](https://github.com/apps/dependabot))
 - chore\(deps-dev\): bump @types/jest from 29.5.14 to 30.0.0 [\#208](https://github.com/dermatologist/fhirformjs/pull/208) ([dependabot[bot]](https://github.com/apps/dependabot))
+
+## [1.2.3](https://github.com/dermatologist/fhirformjs/tree/1.2.3) (2026-01-01)
+
+[Full Changelog](https://github.com/dermatologist/fhirformjs/compare/1.2.2...1.2.3)
 
 ## [1.2.2](https://github.com/dermatologist/fhirformjs/tree/1.2.2) (2026-01-01)
 
@@ -58,9 +67,6 @@
 - chore\(deps-dev\): bump ws from 7.5.9 to 7.5.10 [\#165](https://github.com/dermatologist/fhirformjs/pull/165) ([dependabot[bot]](https://github.com/apps/dependabot))
 - chore\(deps\): bump axios from 1.6.2 to 1.6.7 [\#154](https://github.com/dermatologist/fhirformjs/pull/154) ([dependabot[bot]](https://github.com/apps/dependabot))
 - Update dependencies and Jest configuration [\#144](https://github.com/dermatologist/fhirformjs/pull/144) ([dermatologist](https://github.com/dermatologist))
-- chore\(deps\): bump actions/checkout from 3 to 4 [\#135](https://github.com/dermatologist/fhirformjs/pull/135) ([dependabot[bot]](https://github.com/apps/dependabot))
-- chore\(deps\): bump actions/cache from 3.0.11 to 3.3.2 [\#133](https://github.com/dermatologist/fhirformjs/pull/133) ([dependabot[bot]](https://github.com/apps/dependabot))
-- Update devDependencies in package.json [\#132](https://github.com/dermatologist/fhirformjs/pull/132) ([dermatologist](https://github.com/dermatologist))
 
 ## [v1.1.4](https://github.com/dermatologist/fhirformjs/tree/v1.1.4) (2023-03-21)
 
