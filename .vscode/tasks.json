@@ -3,13 +3,22 @@
 	"tasks": [
 		{
 			"type": "npm",
-			"script": "start",
+			"script": "watch",
 			"problemMatcher": [],
-			"label": "npm: start",
-			"detail": "dts watch",
+			"label": "npm: watch",
+			"detail": "TypeScript watch mode",
 			"group": {
 				"kind": "build",
 				"isDefault": true
+			}
+		},
+		{
+			"type": "npm",
+			"script": "build",
+			"label": "npm: build",
+			"detail": "Build TypeScript project",
+			"group": {
+				"kind": "build"
 			}
 		}
 	]

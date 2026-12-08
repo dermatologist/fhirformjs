@@ -1,102 +1,257 @@
-import { R4 } from '@ahryman40k/ts-fhir-types';
-import { uuid } from 'uuidv4';
-import FhirForm from './fhirForm';
+import { R4 } from "@ahryman40k/ts-fhir-types";
+import type FhirForm from "./fhirForm.js";
+import {
+  QuestionnaireItemType,
+  ITEM_TYPE_TO_ANSWER_PROPERTY,
+} from "./types.js";
+import type { FhirJsonRespOptions, FhirJsonSchemaProperty } from "./types.js";
 
-export const supportedValueTypes = [
-  'valueString',
-  'valueBoolean',
-  'valueDate',
-  'valueInteger',
-  'valueDecimal',
-  'valueCoding',
-];
-
+/**
+ * Converts form data to a FHIR QuestionnaireResponse.
+ *
+ * This is a non-mutating transformation that creates a new QuestionnaireResponse
+ * based on the provided form data and schema.
+ *
+ * @param fhirResponse - The QuestionnaireResponse template.
+ * @param formData - The form data to map to the response.
+ * @param schema - The JSON Schema with FHIR metadata.
+ * @param options - Optional configuration for the mapper.
+ * @returns A new QuestionnaireResponse with the form data mapped to answers.
+ */
 export const FhirJsonResp = (
   fhirResponse: R4.IQuestionnaireResponse,
-  formData: any,
-  schema: FhirForm['schema']
+  formData: Record<string, unknown>,
+  schema: FhirForm["schema"],
+  options: FhirJsonRespOptions = {},
 ): R4.IQuestionnaireResponse => {
-  fhirResponse.item?.forEach(function(item, _) {
-    let myProperty =
-      typeof item.linkId === 'undefined' ? uuid() : item.linkId.toString();
+  const { includeUnanswered = false, preserveOriginal = true } = options;
 
-    let myValue = getObject(formData, myProperty);
+  // Create a deep copy if preserving original
+  const response = preserveOriginal
+    ? JSON.parse(JSON.stringify(fhirResponse))
+    : fhirResponse;
 
-    let myElement = item.answer?.pop();
+  // Process items recursively
+  if (response.item && formData) {
+    processResponseItems(
+      response.item,
+      formData,
+      schema.properties || {},
+      includeUnanswered,
+    );
+  }
 
-    if (myElement && item.answer) {
-      item.answer = item.answer.concat(
-        formValueToFhirAnswer(myValue, myElement, schema, myProperty)
-      );
-    }
-  });
-
-  return fhirResponse;
+  return response;
 };
 
-// https://stackoverflow.com/questions/15523514/find-by-key-deep-in-a-nested-array
-const getObject = function(theObject: Object | Object[], theProperty: string, returnObjects?: boolean) {
-  var result = null;
-  if (theObject instanceof Array) {
-    for (var i = 0; i < theObject.length; i++) {
-      // end of the road of value is a string
-      if (typeof theObject[i] === "string") {
-        break;
-      }
+/**
+ * Recursively processes response items and maps form data to answers.
+ */
+const processResponseItems = (
+  responseItems: R4.IQuestionnaireResponse_Item[],
+  formData: Record<string, unknown>,
+  schemaProperties: Record<string, FhirJsonSchemaProperty>,
+  includeUnanswered: boolean,
+): void => {
+  for (const item of responseItems) {
+    const linkId = item.linkId?.toString();
 
-      result = getObject(theObject[i], theProperty, returnObjects);
-      if (result) {
-        break;
+    if (!linkId) {
+      continue;
+    }
+
+    // Skip display and group items for answers
+    const schemaProperty = schemaProperties[linkId];
+    const fhirMeta = schemaProperty?.fhir;
+    const itemType = fhirMeta?.itemType || inferItemTypeFromAnswer(item);
+
+    if (
+      itemType === QuestionnaireItemType.Display ||
+      itemType === QuestionnaireItemType.Group
+    ) {
+      // Process nested items for groups
+      if (
+        itemType === QuestionnaireItemType.Group &&
+        item.item &&
+        formData[linkId]
+      ) {
+        const nestedFormData = formData[linkId] as Record<string, unknown>;
+        const nestedSchemaProps = schemaProperties[linkId]?.properties || {};
+        processResponseItems(
+          item.item,
+          nestedFormData,
+          nestedSchemaProps,
+          includeUnanswered,
+        );
+      }
+      continue;
+    }
+
+    // Get the form value for this item
+    const formValue = formData[linkId];
+
+    // Handle the answer based on the item type
+    if (formValue !== undefined && formValue !== null && formValue !== "") {
+      // Item has a value - map it to the answer
+      mapAnswer(item, formValue, schemaProperties[linkId]);
+    } else if (includeUnanswered) {
+      // Keep empty answer if includeUnanswered is true
+      if (!item.answer || item.answer.length === 0) {
+        initializeAnswer(item, itemType);
+      }
+    } else {
+      // Remove unanswered items
+      if (item.answer) {
+        item.answer = [];
       }
     }
-  } else {
-    for (var prop in theObject) {
-      if (prop === theProperty && (!(theObject[prop] instanceof Object) || returnObjects) ) {
-        return theObject[prop];
-      }
-      if (
-        theObject[prop] instanceof Object ||
-        theObject[prop] instanceof Array
-      ) {
-        result = getObject(theObject[prop], theProperty, returnObjects);
-        if (result) {
-          break;
+
+    // Handle nested items under questions (for complex answers)
+    if (item.item && item.answer && item.answer.length > 0) {
+      // For questions with nested items, process them under each answer
+      for (const answer of item.answer) {
+        if (answer.item) {
+          // Nested items should be processed with the same form data
+          // This is a special case for questions with sub-questions
+          processResponseItems(
+            answer.item,
+            formData,
+            schemaProperties,
+            includeUnanswered,
+          );
         }
       }
     }
   }
-
-  return result;
 };
 
-const formValueToFhirAnswer = (
-  formDataValue: String | Object,
-  fhirElement: R4.IQuestionnaireResponse_Answer,
-  jsonSchema: FhirForm['schema'],
-  linkId: string
-) => 
-  supportedValueTypes.reduce(
-    (answer: Array<{ [x: string]: any }>, propertyName) => {
-      if (fhirElement && fhirElement.hasOwnProperty(propertyName)) {
-        const linkProperties = getObject(jsonSchema.properties, linkId, true)      
-        const enumNames = linkProperties?.enumNames;
-        if (enumNames) {
-          const valueIndex = linkProperties.enum.indexOf(
-            formDataValue
-          );
-          answer.push({
-            [propertyName]: {
-              code: formDataValue !== null && formDataValue !== void 0 ? `${formDataValue}` : formDataValue,
-              display: enumNames[valueIndex] || null,
-            },
-          });
-        } else {
-          answer.push({
-            [propertyName]: formDataValue,
-          });
-        }
-      }
-      return answer;
-    }, 
-    []
-);
+/**
+ * Maps a form value to a FHIR answer.
+ */
+const mapAnswer = (
+  item: R4.IQuestionnaireResponse_Item,
+  formValue: unknown,
+  schemaProperty?: FhirJsonSchemaProperty,
+): void => {
+  if (!item.answer || item.answer.length === 0) {
+    return;
+  }
+
+  const answer = item.answer[0];
+  const itemType =
+    (schemaProperty?.fhir?.itemType as QuestionnaireItemType) ||
+    inferItemTypeFromAnswer(item);
+  const answerProperty = ITEM_TYPE_TO_ANSWER_PROPERTY[itemType];
+
+  if (!answerProperty) {
+    return;
+  }
+
+  // Handle different value types
+  if (
+    itemType === QuestionnaireItemType.Choice ||
+    itemType === QuestionnaireItemType.OpenChoice
+  ) {
+    // For choice items, map to coding
+    const enumValues = schemaProperty?.enum as unknown[];
+    const enumNames = schemaProperty?.enumNames as string[];
+
+    if (enumValues && enumNames) {
+      const valueIndex = enumValues.indexOf(formValue);
+      answer[answerProperty] = {
+        code: String(formValue),
+        display:
+          valueIndex !== undefined && valueIndex >= 0
+            ? enumNames[valueIndex]
+            : undefined,
+      } as R4.ICoding;
+    } else {
+      answer[answerProperty] = {
+        code: String(formValue),
+      } as R4.ICoding;
+    }
+  } else if (itemType === QuestionnaireItemType.Boolean) {
+    answer[answerProperty] = Boolean(formValue);
+  } else if (itemType === QuestionnaireItemType.Integer) {
+    answer[answerProperty] = Number(formValue);
+  } else if (itemType === QuestionnaireItemType.Decimal) {
+    answer[answerProperty] = Number(formValue);
+  } else if (itemType === QuestionnaireItemType.Attachment) {
+    answer[answerProperty] = formValue as R4.IAttachment;
+  } else if (itemType === QuestionnaireItemType.Quantity) {
+    answer[answerProperty] = formValue as R4.IQuantity;
+  } else if (itemType === QuestionnaireItemType.Reference) {
+    answer[answerProperty] = formValue as R4.IReference;
+  } else {
+    // Default to string
+    answer[answerProperty] = String(formValue);
+  }
+};
+
+/**
+ * Initializes an answer with empty/default values.
+ */
+const initializeAnswer = (
+  item: R4.IQuestionnaireResponse_Item,
+  itemType: QuestionnaireItemType,
+): void => {
+  if (!item.answer) {
+    item.answer = [];
+  }
+
+  const answerProperty = ITEM_TYPE_TO_ANSWER_PROPERTY[itemType];
+
+  // Skip if no answer property (for group/display items)
+  if (!answerProperty) {
+    return;
+  }
+
+  const answer: R4.IQuestionnaireResponse_Answer = {};
+
+  if (
+    itemType === QuestionnaireItemType.Choice ||
+    itemType === QuestionnaireItemType.OpenChoice
+  ) {
+    answer[answerProperty] = { code: "", display: "" } as R4.ICoding;
+  } else if (itemType === QuestionnaireItemType.Attachment) {
+    answer[answerProperty] = {} as R4.IAttachment;
+  } else if (itemType === QuestionnaireItemType.Quantity) {
+    answer[answerProperty] = {} as R4.IQuantity;
+  } else if (itemType === QuestionnaireItemType.Reference) {
+    answer[answerProperty] = {} as R4.IReference;
+  } else {
+    answer[answerProperty] = "";
+  }
+
+  item.answer.push(answer);
+};
+
+/**
+ * Infers the item type from the answer structure.
+ */
+const inferItemTypeFromAnswer = (
+  item: R4.IQuestionnaireResponse_Item,
+): QuestionnaireItemType => {
+  if (!item.answer || item.answer.length === 0) {
+    return QuestionnaireItemType.String;
+  }
+
+  const answer = item.answer[0];
+
+  for (const [key] of Object.entries(answer)) {
+    if (key === "valueBoolean") return QuestionnaireItemType.Boolean;
+    if (key === "valueDecimal") return QuestionnaireItemType.Decimal;
+    if (key === "valueInteger") return QuestionnaireItemType.Integer;
+    if (key === "valueDate") return QuestionnaireItemType.Date;
+    if (key === "valueDateTime") return QuestionnaireItemType.DateTime;
+    if (key === "valueTime") return QuestionnaireItemType.Time;
+    if (key === "valueString") return QuestionnaireItemType.String;
+    if (key === "valueUri") return QuestionnaireItemType.Url;
+    if (key === "valueCoding") return QuestionnaireItemType.Choice;
+    if (key === "valueAttachment") return QuestionnaireItemType.Attachment;
+    if (key === "valueQuantity") return QuestionnaireItemType.Quantity;
+    if (key === "valueReference") return QuestionnaireItemType.Reference;
+  }
+
+  return QuestionnaireItemType.String;
+};

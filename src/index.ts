@@ -1,3 +1,3 @@
-export { FhirJsonForm } from './ques-mapper';
-export { FhirJsonResp } from './resp-mapper';
-export { FhirBackend } from './fhir-backend';
+export { FhirJsonForm } from "./ques-mapper.js";
+export { FhirJsonResp } from "./resp-mapper.js";
+export { FhirBackend } from "./fhir-backend.js";

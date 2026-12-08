@@ -14,7 +14,7 @@ export class FhirBackend {
         constructor(baseUrl: string){
             if(baseUrl != '')
                 this.baseUrl = baseUrl;
-        };
+        }
 
         async initialize() {
             const response = await axios.get(this.baseUrl + '/Questionnaire')
