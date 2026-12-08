@@ -3,378 +3,576 @@
 // This software is released under the MIT License.
 // https://opensource.org/licenses/MIT
 
-import { R4 } from '@ahryman40k/ts-fhir-types';
-import { uuid } from 'uuidv4';
-import FhirJsonField from './field';
-import FhirJsonSchema from './schema';
-import FhirForm from './fhirForm';
+import { R4 } from "@ahryman40k/ts-fhir-types";
+import { uuid } from "uuidv4";
+import type FhirForm from "./fhirForm.js";
+import type FhirJsonSchema from "./schema.js";
+import {
+  QuestionnaireItemType,
+  ITEM_TYPE_TO_JSON_SCHEMA,
+  ITEM_TYPE_TO_ANSWER_PROPERTY,
+  EnableWhenBehavior,
+} from "./types.js";
+import type {
+  FhirJsonFormOptions,
+  FhirJsonSchemaProperty,
+  FhirUiSchema,
+  FhirMetadata,
+} from "./types.js";
 
+// Extension codes for widget types
+const EXTENSION_DROPDOWN = "drop-down";
+const EXTENSION_RADIOBUTTON = "radio-button";
+const EXTENSION_CHECKBOX = "check-box";
+const EXTENSION_SLIDER = "slider";
+
+const extensionToWidget: Record<string, string> = {
+  [EXTENSION_DROPDOWN]: "select",
+  [EXTENSION_RADIOBUTTON]: "radio",
+  [EXTENSION_CHECKBOX]: "checkboxes",
+  [EXTENSION_SLIDER]: "range",
+};
+
+/**
+ * Converts a FHIR Questionnaire to a FhirForm (JSON Schema + UI Schema + QuestionnaireResponse template).
+ *
+ * @param fhirQuestionnaire - The FHIR Questionnaire resource.
+ * @param options - Optional configuration for the mapper.
+ * @returns A FhirForm object with schema, uiSchema, and model (QuestionnaireResponse template).
+ */
 export const FhirJsonForm = (
-  fhirQuestionnaire: R4.IQuestionnaire
+  fhirQuestionnaire: R4.IQuestionnaire,
+  options: FhirJsonFormOptions = {},
 ): FhirForm => {
-  let ALL_PROPERTIES: any = {};
-  let requiredProperties: string[] = [];
-  let UISchema: any = {};
+  const { valueSetResolver, includeDisplayItems = false } = options;
 
-  let fhirQuestionnaireResponse: R4.IQuestionnaireResponse = {
-    resourceType: 'QuestionnaireResponse',
+  const ALL_PROPERTIES: Record<string, FhirJsonSchemaProperty> = {};
+  const requiredProperties: string[] = [];
+  const UISchema: Record<string, FhirUiSchema> = {};
+
+  const fhirQuestionnaireResponse: R4.IQuestionnaireResponse = {
+    resourceType: "QuestionnaireResponse",
+    questionnaire: fhirQuestionnaire.url,
     item: [],
     status: R4.QuestionnaireResponseStatusKind._inProgress,
   };
 
-  fhirQuestionnaire.item?.forEach(function(item, _) {
-    // _ is the ignored index
+  // Process items recursively
+  processItems(
+    fhirQuestionnaire.item || [],
+    ALL_PROPERTIES,
+    requiredProperties,
+    UISchema,
+    fhirQuestionnaireResponse.item!,
+    valueSetResolver,
+    includeDisplayItems,
+    null, // No parent linkId at root
+  );
 
-    // If the item is a group
-    if (item.type === R4.Questionnaire_ItemTypeKind._group) {
-      // Add legend to the group
-      let groupProperty =
-        typeof item.linkId === 'undefined' ? uuid() : item.linkId.toString();
-      let groupTitle =
-        typeof item.text === 'undefined' ? uuid() : item.text.toString();
-
-      UISchema[groupProperty] = {};
-      ALL_PROPERTIES[groupProperty] = {};
-      ALL_PROPERTIES[groupProperty]['type'] = 'object';
-      ALL_PROPERTIES[groupProperty]['title'] = groupTitle;
-      ALL_PROPERTIES[groupProperty]['properties'] = {};
-
-      // Get group items from outer item
-      let groupItems: Array<R4.IQuestionnaire_Item> = [];
-
-      if (item.item) groupItems = item.item;
-
-      groupItems.forEach(function(groupItem, _) {
-        let myProperty =
-          typeof groupItem.linkId === 'undefined'
-            ? uuid()
-            : groupItem.linkId.toString();
-
-        ALL_PROPERTIES[groupProperty]['properties'][
-          myProperty
-        ] = GetItemProperties(groupItem);
-
-        if (groupItem.required) {
-          if (ALL_PROPERTIES[groupProperty]['required'] === undefined) {
-            ALL_PROPERTIES[groupProperty]['required'] = []
-          }
-          ALL_PROPERTIES[groupProperty]['required'].push(myProperty)
-        }
-
-        UISchema[groupProperty][myProperty] = {};
-
-        const uiWidget = GetWidget(groupItem)
-        if (uiWidget !== '') {
-          UISchema[groupProperty][myProperty]['ui:widget'] = uiWidget;
-        }
-        
-        const uiOptions = GetUIOptions(groupItem)
-        if (uiOptions && Object.keys(uiOptions).length) {
-          UISchema[groupProperty][myProperty]['ui:options'] = uiOptions;
-
-          if (uiOptions?.unit) {
-            UISchema[groupProperty][myProperty]['ui:placeholder'] = uiOptions.unit
-          }
-        }
-
-        fhirQuestionnaireResponse.item?.push(CreateResponseItem(groupItem));
-      });
-
-      item.required && requiredProperties.push(groupProperty)
-
-      // Just push the fields if not a group
-    } else {
-      let myProperty =
-        typeof item.linkId === 'undefined' ? uuid() : item.linkId.toString();
-
-      ALL_PROPERTIES[myProperty] = GetItemProperties(item);
-      UISchema[myProperty] = {};
-
-      const uiWidget = GetWidget(item)
-      if (uiWidget !== '') {
-        UISchema[myProperty]['ui:widget'] = uiWidget;
-      }
-
-      const uiOptions = GetUIOptions(item)
-      if (uiOptions && Object.keys(uiOptions).length) {
-        UISchema[myProperty]['ui:options'] = uiOptions;
-      }
-
-      fhirQuestionnaireResponse.item?.push(CreateResponseItem(item));
-
-      item.required && requiredProperties.push(myProperty)
-    }
-  });
-
-  let fhirJsonSchema: FhirJsonSchema = {
-    type: 'object',
-    title: fhirQuestionnaire.id?.toString(),
+  const fhirJsonSchema: FhirJsonSchema = {
+    type: "object",
+    title:
+      fhirQuestionnaire.id?.toString() ||
+      fhirQuestionnaire.name ||
+      "Questionnaire",
     properties: ALL_PROPERTIES,
-    required: requiredProperties,
+    required: requiredProperties.length > 0 ? requiredProperties : undefined,
   };
-  let fhirForm: FhirForm = {
+
+  const fhirForm: FhirForm = {
     model: fhirQuestionnaireResponse,
     schema: fhirJsonSchema,
     uiSchema: UISchema,
   };
+
   return fhirForm;
 };
 
 /**
- * Takes a R4.IQuestionnaire_Item and returns an extended FhirJsonField
- * @param {R4.IQuestionnaire_Item} item
- *
- * @returns {FhirJsonField} properties
+ * Recursively processes Questionnaire items.
  */
-const GetItemProperties = (item: R4.IQuestionnaire_Item) => {
-  const properties = ProcessQuestionnaireItem(item);
-  const itemOptions = GetOptions(item);
+const processItems = (
+  items: R4.IQuestionnaire_Item[],
+  allProperties: Record<string, FhirJsonSchemaProperty>,
+  requiredProperties: string[],
+  uiSchema: Record<string, FhirUiSchema>,
+  responseItems: R4.IQuestionnaireResponse_Item[],
+  valueSetResolver?: (
+    url: string,
+  ) => R4.IQuestionnaire_AnswerOption[] | undefined,
+  includeDisplayItems: boolean = false,
+  _parentLinkId: string | null = null,
+): void => {
+  for (const item of items) {
+    const linkId = item.linkId?.toString() || uuid();
 
-  if (itemOptions !== '') {
-    return { ...properties, ...itemOptions };
+    // Skip display items unless explicitly included
+    if (
+      item.type === R4.Questionnaire_ItemTypeKind._display &&
+      !includeDisplayItems
+    ) {
+      // Still add to response for structure, but no schema property
+      const responseItem = createResponseItem(item, valueSetResolver);
+      responseItems.push(responseItem);
+      continue;
+    }
+
+    // Handle groups
+    if (item.type === R4.Questionnaire_ItemTypeKind._group) {
+      const groupProperty: FhirJsonSchemaProperty = {
+        type: "object",
+        title: item.text?.toString(),
+        properties: {},
+        fhir: {
+          linkId,
+          itemType: item.type as unknown as QuestionnaireItemType,
+          required: item.required,
+          repeats: item.repeats,
+          prefix: item.prefix,
+          definition: item.definition,
+          code: item.code,
+        },
+      };
+
+      allProperties[linkId] = groupProperty;
+      // Don't add fhir metadata to uiSchema for groups either
+      uiSchema[linkId] = {};
+
+      // Add group response item FIRST
+      const groupResponseItem: R4.IQuestionnaireResponse_Item = {
+        linkId,
+        text: item.text,
+        item: [],
+      };
+      // Add FHIR metadata to group response item
+      (groupResponseItem as unknown as Record<string, unknown>).fhir =
+        groupProperty.fhir;
+      responseItems.push(groupResponseItem);
+
+      // Process nested items
+      if (item.item && item.item.length > 0) {
+        processItems(
+          item.item,
+          groupProperty.properties!,
+          groupProperty.required || [],
+          uiSchema[linkId] as Record<string, FhirUiSchema>,
+          groupResponseItem.item!, // Pass group's item array, not parent's
+          valueSetResolver,
+          includeDisplayItems,
+          linkId,
+        );
+      }
+
+      if (item.required) {
+        requiredProperties.push(linkId);
+      }
+
+      continue;
+    }
+
+    // Handle questions (non-group, non-display)
+    const property = getItemProperties(item, valueSetResolver);
+    allProperties[linkId] = property;
+    uiSchema[linkId] = {};
+
+    const uiWidget = getWidget(item);
+    if (uiWidget !== "") {
+      (uiSchema[linkId] as unknown as Record<string, unknown>)["ui:widget"] =
+        uiWidget;
+    }
+
+    const uiOptions = getUIOptions(item);
+    if (uiOptions && Object.keys(uiOptions).length > 0) {
+      (uiSchema[linkId] as unknown as Record<string, unknown>)["ui:options"] =
+        uiOptions;
+      if (uiOptions.unit) {
+        (uiSchema[linkId] as unknown as Record<string, unknown>)[
+          "ui:placeholder"
+        ] = uiOptions.unit;
+      }
+    }
+
+    // Add FHIR metadata
+    const fhirMeta: FhirMetadata = {
+      linkId,
+      itemType: item.type as unknown as QuestionnaireItemType,
+      enableWhen: item.enableWhen,
+      enableBehavior: item.enableBehavior
+        ? (item.enableBehavior as unknown as EnableWhenBehavior)
+        : undefined,
+      required: item.required,
+      repeats: item.repeats,
+      readOnly: item.readOnly,
+      maxLength: item.maxLength,
+      answerValueSet: item.answerValueSet,
+      initial: item.initial?.map((init) => getInitialValue(init)),
+      prefix: item.prefix,
+      definition: item.definition,
+      code: item.code,
+    };
+
+    property.fhir = fhirMeta;
+    // Don't add fhir metadata to uiSchema to keep it clean for form rendering
+    // The fhir metadata is available in schema.properties[linkId].fhir if needed
+
+    // Create response item
+    const responseItem = createResponseItem(item, valueSetResolver);
+    // Add FHIR metadata to response item for later use
+    (responseItem as unknown as Record<string, unknown>).fhir = fhirMeta;
+
+    responseItems.push(responseItem);
+
+    // Handle nested items under questions (for complex answers)
+    if (item.item && item.item.length > 0) {
+      // For questions with nested items, we need to handle them under answer.item
+      // This is a special case in FHIR where nested questions belong to each answer
+      const nestedResponseItems: R4.IQuestionnaireResponse_Item[] = [];
+      processItemsForResponse(
+        item.item,
+        nestedResponseItems,
+        valueSetResolver,
+        includeDisplayItems,
+      );
+
+      // Add nested items to the answer
+      if (responseItem.answer && responseItem.answer.length > 0) {
+        responseItem.answer[0].item = nestedResponseItems;
+      }
+    }
+
+    if (item.required) {
+      requiredProperties.push(linkId);
+    }
+  }
+};
+
+/**
+ * Processes items for QuestionnaireResponse template only.
+ */
+const processItemsForResponse = (
+  items: R4.IQuestionnaire_Item[],
+  responseItems: R4.IQuestionnaireResponse_Item[],
+  valueSetResolver?: (
+    url: string,
+  ) => R4.IQuestionnaire_AnswerOption[] | undefined,
+  includeDisplayItems: boolean = false,
+): void => {
+  for (const item of items) {
+    const linkId = item.linkId?.toString() || uuid();
+
+    // Skip display items unless explicitly included
+    if (
+      item.type === R4.Questionnaire_ItemTypeKind._display &&
+      !includeDisplayItems
+    ) {
+      continue;
+    }
+
+    // Handle groups
+    if (item.type === R4.Questionnaire_ItemTypeKind._group) {
+      const groupResponseItem: R4.IQuestionnaireResponse_Item = {
+        linkId,
+        text: item.text,
+        item: [],
+      };
+      responseItems.push(groupResponseItem);
+
+      if (item.item && item.item.length > 0) {
+        processItemsForResponse(
+          item.item,
+          groupResponseItem.item!,
+          valueSetResolver,
+          includeDisplayItems,
+        );
+      }
+      continue;
+    }
+
+    // Handle questions
+    const responseItem = createResponseItem(item, valueSetResolver);
+    responseItems.push(responseItem);
+
+    // Handle nested items under questions
+    if (item.item && item.item.length > 0) {
+      const nestedResponseItems: R4.IQuestionnaireResponse_Item[] = [];
+      processItemsForResponse(
+        item.item,
+        nestedResponseItems,
+        valueSetResolver,
+        includeDisplayItems,
+      );
+
+      if (responseItem.answer && responseItem.answer.length > 0) {
+        responseItem.answer[0].item = nestedResponseItems;
+      }
+    }
+  }
+};
+
+/**
+ * Gets the JSON Schema properties for a Questionnaire item.
+ */
+const getItemProperties = (
+  item: R4.IQuestionnaire_Item,
+  valueSetResolver?: (
+    url: string,
+  ) => R4.IQuestionnaire_AnswerOption[] | undefined,
+): FhirJsonSchemaProperty => {
+  const properties: FhirJsonSchemaProperty = {
+    type:
+      ITEM_TYPE_TO_JSON_SCHEMA[item.type as unknown as QuestionnaireItemType] ||
+      "string",
+    title: item.text?.toString(),
+  };
+
+  // Apply constraints
+  if (item.maxLength) {
+    properties.maxLength = item.maxLength;
+  }
+
+  // Handle answer options
+  const itemOptions = getOptions(item, valueSetResolver);
+  if (itemOptions !== "") {
+    Object.assign(properties, itemOptions);
+  }
+
+  // Handle initial values
+  if (item.initial && item.initial.length > 0) {
+    const initialValues = item.initial.map((init) => getInitialValue(init));
+    if (initialValues.length === 1) {
+      properties.default = initialValues[0];
+    } else if (item.repeats) {
+      properties.default = initialValues;
+    }
   }
 
   return properties;
 };
 
 /**
- * Takes a R4.IQuestionnaire_Item and returns the VueFormGeneratorField
- * @param {R4.IQuestionnaire_Item} item
- *
- * @returns {VueFormGeneratorField}
+ * Gets the answer options for a choice/open-choice item.
  */
-const ProcessQuestionnaireItem = (item: R4.IQuestionnaire_Item) => {
-  let ff_field: FhirJsonField = {
-    type: GetControlType(item),
-    title: item.text?.toString(),
-  };
-  return ff_field;
-};
+const getOptions = (
+  item: R4.IQuestionnaire_Item,
+  valueSetResolver?: (
+    url: string,
+  ) => R4.IQuestionnaire_AnswerOption[] | undefined,
+): Record<string, unknown> | "" => {
+  const enumOptions: (string | number)[] = [];
+  const enumNames: string[] = [];
 
-const GetOptions = (item: R4.IQuestionnaire_Item) => {
-  let enumOptions: (string|number)[] = [];
-  let enumNames: string[] = [];
+  // Get answer options from answerOption or answerValueSet
+  let answerOptions: R4.IQuestionnaire_AnswerOption[] = [];
 
-  if (typeof item.answerOption !== 'undefined') {
-    item.answerOption?.forEach(function(choice, _) {
-      let code =
-        typeof choice.valueCoding === 'undefined'
-          ? ''
-          : GetControlType(item) === 'integer' 
-            ? choice.valueCoding.code && parseInt(choice.valueCoding.code)
-            : choice.valueCoding.code?.toString();
+  if (item.answerOption) {
+    answerOptions = item.answerOption;
+  } else if (item.answerValueSet && valueSetResolver) {
+    const resolved = valueSetResolver(item.answerValueSet);
+    if (resolved) {
+      answerOptions = resolved;
+    }
+  }
 
-      enumOptions.push(typeof code === 'undefined' ? '' : code);
+  if (answerOptions.length > 0) {
+    for (const choice of answerOptions) {
+      let code: string | number | undefined;
 
-      let display = choice.valueCoding?.display?.toString();
-      if (display !== undefined) {
-        enumNames.push(display);
+      if (choice.valueCoding) {
+        if (item.type === R4.Questionnaire_ItemTypeKind._integer) {
+          code = choice.valueCoding.code
+            ? parseInt(choice.valueCoding.code)
+            : undefined;
+        } else {
+          code = choice.valueCoding.code;
+        }
+      } else if (choice.valueString) {
+        code = choice.valueString;
+      } else if (choice.valueInteger) {
+        code = choice.valueInteger;
+      } else if (choice.valueDate) {
+        code = choice.valueDate;
+      } else if (choice.valueTime) {
+        code = choice.valueTime;
+      } else if (choice.valueReference) {
+        code = choice.valueReference.reference;
       }
-    });
 
-    const options = {
-      enum: enumOptions,
-      enumNames,
+      if (code !== undefined) {
+        enumOptions.push(code);
+      }
+
+      const display = choice.valueCoding?.display || choice.valueString;
+      if (display) {
+        enumNames.push(display.toString());
+      }
     }
 
-    const ext: R4.IExtension = (item.extension || [])[0]
-    const coding: R4.ICoding = (ext?.valueCodeableConcept?.coding || [])[0]
+    const options: Record<string, unknown> = {
+      enum: enumOptions,
+      enumNames,
+    };
+
+    // Handle checkbox extension
+    const ext: R4.IExtension | undefined = (item.extension || [])[0];
+    const coding: R4.ICoding | undefined = (ext?.valueCodeableConcept?.coding ||
+      [])[0];
 
     if (coding?.code === EXTENSION_CHECKBOX) {
       return {
+        type: "array",
         uniqueItems: true,
         items: {
           type: "string",
-          ...options
-        }
-      }
+          ...options,
+        },
+      };
     }
 
     return options;
-  } 
-  // if (
-  //   item.type == R4.Questionnaire_ItemTypeKind._choice ||
-  //   item.type == R4.Questionnaire_ItemTypeKind._openChoice
-  // ) {
-  //   return 'select';
-  // }
-  // if (item.type === R4.Questionnaire_ItemTypeKind._boolean) {
-  //   return 'boolean';
-  // }
-  return '';
+  }
+
+  return "";
 };
 
-const GetWidget = (item: R4.IQuestionnaire_Item) => {
+/**
+ * Gets the widget type for an item.
+ */
+const getWidget = (item: R4.IQuestionnaire_Item): string => {
   if (
     item.type === R4.Questionnaire_ItemTypeKind._date ||
     item.type === R4.Questionnaire_ItemTypeKind._dateTime ||
     item.type === R4.Questionnaire_ItemTypeKind._time
   ) {
-    return 'datetime';
+    return "datetime";
   }
+
   if (
-    item.type == R4.Questionnaire_ItemTypeKind._choice ||
-    item.type == R4.Questionnaire_ItemTypeKind._openChoice ||
-    item.type == R4.Questionnaire_ItemTypeKind._integer
+    item.type === R4.Questionnaire_ItemTypeKind._choice ||
+    item.type === R4.Questionnaire_ItemTypeKind._openChoice ||
+    item.type === R4.Questionnaire_ItemTypeKind._integer
   ) {
-    const ext: R4.IExtension = (item.extension || [])[0]
-    const coding: R4.ICoding = (ext?.valueCodeableConcept?.coding || [])[0]
+    const ext: R4.IExtension | undefined = (item.extension || [])[0];
+    const coding: R4.ICoding | undefined = (ext?.valueCodeableConcept?.coding ||
+      [])[0];
 
     if (coding?.code && extensionToWidget[coding?.code]) {
-      return extensionToWidget[coding?.code]
+      return extensionToWidget[coding?.code];
     }
   }
-  // if (item.type === R4.Questionnaire_ItemTypeKind._boolean) {
-  //   return 'boolean';
-  // }
-  return '';
+
+  return "";
 };
 
-type TUIOptions = {
-  unit?: string
-  step?: number
-  min?: number
-  max?: number
-}
+/**
+ * Gets UI options from item extensions.
+ */
+const getUIOptions = (
+  item: R4.IQuestionnaire_Item,
+): Record<string, unknown> => {
+  const extensions = item.extension || [];
+  const uiOptions: Record<string, unknown> = {};
 
-const GetUIOptions = (item: R4.IQuestionnaire_Item) => {
-  const extensions = item.extension
-
-  return extensions?.reduce((uiOptions: TUIOptions, ext) => {
-    const splitUrl = ext?.url?.split('/')
-    const extensionName = splitUrl && splitUrl[splitUrl.length-1]
+  for (const ext of extensions) {
+    const splitUrl = ext?.url?.split("/");
+    const extensionName = splitUrl && splitUrl[splitUrl.length - 1];
 
     switch (extensionName) {
-      case 'questionnaire-unit':
-        uiOptions['unit'] = ext?.valueCoding?.display
+      case "questionnaire-unit":
+        uiOptions["unit"] = ext?.valueCoding?.display;
         break;
-      case 'questionnaire-sliderStepValue':
-        uiOptions['step'] = ext?.valueInteger
+      case "questionnaire-sliderStepValue":
+        uiOptions["step"] = ext?.valueInteger;
         break;
-      case 'minValue':
-        uiOptions['min'] = ext?.valueInteger
+      case "minValue":
+        uiOptions["min"] = ext?.valueInteger;
         break;
-      case 'maxValue':
-        uiOptions['max'] = ext?.valueInteger
+      case "maxValue":
+        uiOptions["max"] = ext?.valueInteger;
         break;
-      default:
-        break
-    }
-
-    return uiOptions
-  }, {})
-}
-
-const GetControlType = (item: R4.IQuestionnaire_Item) => {
-  // if (
-  //   item.type == R4.Questionnaire_ItemTypeKind._date ||
-  //   item.type == R4.Questionnaire_ItemTypeKind._dateTime ||
-  //   item.type == R4.Questionnaire_ItemTypeKind._time
-  // ) {
-  //   return 'dateTimePicker';
-  // }
-
-  if (
-    item.type == R4.Questionnaire_ItemTypeKind._choice ||
-    item.type == R4.Questionnaire_ItemTypeKind._openChoice
-  ) {
-    const ext: R4.IExtension = (item.extension || [])[0]
-    const coding: R4.ICoding = (ext?.valueCodeableConcept?.coding || [])[0]
-
-    if (coding?.code === EXTENSION_CHECKBOX) {
-      return 'array'
-    }
-
-    if (coding?.code === EXTENSION_SLIDER) {
-      return 'integer'
     }
   }
 
-  if (item.type === R4.Questionnaire_ItemTypeKind._boolean) {
-    return 'boolean';
-  }
-
-  if (item.type == R4.Questionnaire_ItemTypeKind._decimal) {
-    return 'number';
-  }
-
-  if (item.type == R4.Questionnaire_ItemTypeKind._integer) {
-    return 'integer';
-  }
-
-  return 'string';
+  return Object.keys(uiOptions).length > 0 ? uiOptions : {};
 };
 
-const GetValueType = (item: R4.IQuestionnaire_Item) => {
-  switch (item.type) {
-    case R4.Questionnaire_ItemTypeKind._date:
-      return 'item.answer[0].valueDate';
-    case R4.Questionnaire_ItemTypeKind._time:
-      return 'item.answer[0].valueTime';
-    case R4.Questionnaire_ItemTypeKind._dateTime:
-      return 'item.answer[0].valueDateTime';
-    case R4.Questionnaire_ItemTypeKind._integer:
-      return 'item.answer[0].valueInteger';
-    case R4.Questionnaire_ItemTypeKind._decimal:
-      return 'item.answer[0].valueDecimal';
-    case R4.Questionnaire_ItemTypeKind._boolean:
-      return 'item.answer[0].valueBoolean';
-    case R4.Questionnaire_ItemTypeKind._choice:
-    case R4.Questionnaire_ItemTypeKind._openChoice:
-      return 'item.answer[0].valueCoding'
+/**
+ * Gets the initial value from an initial element.
+ */
+const getInitialValue = (initial: R4.IQuestionnaire_Initial): unknown => {
+  if (initial.valueBoolean !== undefined) return initial.valueBoolean;
+  if (initial.valueDecimal !== undefined) return initial.valueDecimal;
+  if (initial.valueInteger !== undefined) return initial.valueInteger;
+  if (initial.valueDate !== undefined) return initial.valueDate;
+  if (initial.valueDateTime !== undefined) return initial.valueDateTime;
+  if (initial.valueTime !== undefined) return initial.valueTime;
+  if (initial.valueString !== undefined) return initial.valueString;
+  if (initial.valueUri !== undefined) return initial.valueUri;
+  if (initial.valueAttachment !== undefined) return initial.valueAttachment;
+  if (initial.valueCoding !== undefined) return initial.valueCoding;
+  if (initial.valueQuantity !== undefined) return initial.valueQuantity;
+  if (initial.valueReference !== undefined) return initial.valueReference;
 
-    default:
-      return 'item.answer[0].valueString';
-  }
+  return undefined;
 };
 
-const CreateResponseItem = (item: R4.IQuestionnaire_Item) => {
-  let responseItem: R4.IQuestionnaireResponse_Item = {
+/**
+ * Creates a QuestionnaireResponse item from a Questionnaire item.
+ */
+const createResponseItem = (
+  item: R4.IQuestionnaire_Item,
+  _valueSetResolver?: (
+    url: string,
+  ) => R4.IQuestionnaire_AnswerOption[] | undefined,
+): R4.IQuestionnaireResponse_Item => {
+  const responseItem: R4.IQuestionnaireResponse_Item = {
     linkId: item.linkId,
     text: item.text,
     answer: [],
   };
 
-  var key = GetOnlyValueType(GetValueType(item));
-  let ans: R4.IQuestionnaireResponse_Answer = {};
-
-  switch (item.type) {
-    case R4.Questionnaire_ItemTypeKind._choice:
-    case R4.Questionnaire_ItemTypeKind._openChoice:
-      const option = (item.answerOption || [])[0]
-      ans[key] = Object
-        .keys(option?.valueCoding || {})
-        .reduce((acc, prop) => ({...acc, [prop]: ''}), {})
-      break;
-
-    default:
-      ans[key] = '';
-      break;
+  // Skip display and group items for answers
+  if (
+    item.type === R4.Questionnaire_ItemTypeKind._display ||
+    item.type === R4.Questionnaire_ItemTypeKind._group
+  ) {
+    return responseItem;
   }
 
-  responseItem.answer?.push(ans);
+  const answerProperty =
+    ITEM_TYPE_TO_ANSWER_PROPERTY[item.type as unknown as QuestionnaireItemType];
+  const answer: R4.IQuestionnaireResponse_Answer = {};
+
+  // Skip if no answer property (shouldn't happen for non-group/display items)
+  if (!answerProperty) {
+    return responseItem;
+  }
+
+  // Initialize with empty/default value
+  if (
+    item.type === R4.Questionnaire_ItemTypeKind._choice ||
+    item.type === R4.Questionnaire_ItemTypeKind._openChoice
+  ) {
+    // For choice items, initialize with empty coding
+    const option = (item.answerOption || [])[0];
+    if (option?.valueCoding) {
+      answer[answerProperty] = {
+        code: "",
+        display: "",
+        system: option.valueCoding.system || undefined,
+      } as R4.ICoding;
+    } else {
+      answer[answerProperty] = { code: "", display: "" } as R4.ICoding;
+    }
+  } else if (item.type === R4.Questionnaire_ItemTypeKind._attachment) {
+    answer[answerProperty] = {} as R4.IAttachment;
+  } else if (item.type === R4.Questionnaire_ItemTypeKind._quantity) {
+    answer[answerProperty] = {} as R4.IQuantity;
+  } else if (item.type === R4.Questionnaire_ItemTypeKind._reference) {
+    answer[answerProperty] = {} as R4.IReference;
+  } else {
+    answer[answerProperty] = "";
+  }
+
+  responseItem.answer?.push(answer);
   return responseItem;
 };
-
-/**
- *
- * @param valueType {string} full model path
- *
- * @returns {sting} just the type
- */
-const GetOnlyValueType = (valueType: string) => {
-  var pieces = valueType.split(/[\s.]+/); // Split on .
-  return pieces[pieces.length - 1];
-};
-
-
-const EXTENSION_DROPDOWN = 'drop-down'
-const EXTENSION_RADIOBUTTON = 'radio-button'
-const EXTENSION_CHECKBOX = 'check-box'
-const EXTENSION_SLIDER = 'slider'
-const extensionToWidget = {
-  [EXTENSION_DROPDOWN]: 'select',
-  [EXTENSION_RADIOBUTTON]: 'radio',
-  [EXTENSION_CHECKBOX]: 'checkboxes',
-  [EXTENSION_SLIDER]: 'range'
-}
