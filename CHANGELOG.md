@@ -2,10 +2,11 @@
 
 ## [Unreleased](https://github.com/dermatologist/fhirformjs/tree/HEAD)
 
-[Full Changelog](https://github.com/dermatologist/fhirformjs/compare/1.2.3...HEAD)
+[Full Changelog](https://github.com/dermatologist/fhirformjs/compare/2.0.0...HEAD)
 
 **Merged pull requests:**
 
+- questionnaire: preserve zero integer answer options [\#243](https://github.com/dermatologist/fhirformjs/pull/243) ([janrakete](https://github.com/janrakete))
 - Feature/fix r4 spects 1 [\#242](https://github.com/dermatologist/fhirformjs/pull/242) ([dermatologist](https://github.com/dermatologist))
 - chore\(deps\): bump actions/setup-node from 6.1.0 to 6.3.0 [\#233](https://github.com/dermatologist/fhirformjs/pull/233) ([dependabot[bot]](https://github.com/apps/dependabot))
 - chore\(deps\): bump actions/cache from 5.0.1 to 5.0.3 [\#231](https://github.com/dermatologist/fhirformjs/pull/231) ([dependabot[bot]](https://github.com/apps/dependabot))
@@ -27,6 +28,10 @@
 - chore\(deps\): bump actions/checkout from 4 to 5 [\#210](https://github.com/dermatologist/fhirformjs/pull/210) ([dependabot[bot]](https://github.com/apps/dependabot))
 - chore\(deps-dev\): bump jest-watch-typeahead from 2.2.2 to 3.0.1 [\#209](https://github.com/dermatologist/fhirformjs/pull/209) ([dependabot[bot]](https://github.com/apps/dependabot))
 - chore\(deps-dev\): bump @types/jest from 29.5.14 to 30.0.0 [\#208](https://github.com/dermatologist/fhirformjs/pull/208) ([dependabot[bot]](https://github.com/apps/dependabot))
+
+## [2.0.0](https://github.com/dermatologist/fhirformjs/tree/2.0.0) (2026-12-08)
+
+[Full Changelog](https://github.com/dermatologist/fhirformjs/compare/1.2.3...2.0.0)
 
 ## [1.2.3](https://github.com/dermatologist/fhirformjs/tree/1.2.3) (2026-01-01)
 
