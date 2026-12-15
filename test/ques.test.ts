@@ -1,7 +1,9 @@
 import { FhirJsonForm } from "../src/ques-mapper";
+import { FhirJsonResp } from "../src/resp-mapper";
 import { Testq1 } from "../examples/testq1";
 import Fform from "../src/fhirForm";
 import { R4 } from "@ahryman40k/ts-fhir-types";
+import Ajv from "ajv";
 
 describe("FhirJsonForm", () => {
   describe("basic mapping", () => {
@@ -34,6 +36,31 @@ describe("FhirJsonForm", () => {
   });
 
   describe("answer options", () => {
+    it("preserves zero as an integer answer option", () => {
+      const questionnaire: R4.IQuestionnaire = {
+        resourceType: "Questionnaire",
+        item: [
+          {
+            linkId: "score",
+            type: R4.Questionnaire_ItemTypeKind._integer,
+            answerOption: [
+              { valueInteger: -1 },
+              { valueInteger: 0 },
+              { valueInteger: 1 },
+            ],
+          },
+        ],
+      };
+
+      const ff = FhirJsonForm(questionnaire);
+      expect(ff.schema.properties.score.enum).toEqual([-1, 0, 1]);
+      const validate = new Ajv({ strict: false }).compile(ff.schema);
+      expect(validate({ score: 0 })).toBe(true);
+      expect(validate({ score: 2 })).toBe(false);
+      const response = FhirJsonResp(ff.model, { score: 0 }, ff.schema);
+      expect(response.item?.[0].answer?.[0].valueInteger).toBe(0);
+    });
+
     it("handles choice items with answerOption", () => {
       const questionnaire: R4.IQuestionnaire = {
         resourceType: "Questionnaire",

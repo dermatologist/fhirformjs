@@ -117,13 +117,6 @@ Recommended remediation:
 
 ### Low: Migration documentation claims migration success before runtime validation
 
-Evidence:
-
-- [VERIFICATION_CHECKLIST.md](VERIFICATION_CHECKLIST.md#L144-L159) describes the package as a "proper ESM/CJS dual package," but the ESM probe fails.
-- [notes/MIGRATION.md](notes/MIGRATION.md#L198-L204) makes the same claim.
-- [notes/MIGRATION.md](notes/MIGRATION.md#L166-L170) leaves consumer, publish, and build verification unchecked.
-- [VERIFICATION_CHECKLIST.md](VERIFICATION_CHECKLIST.md#L183-L190) lists consumer usage and CI as success criteria.
-
 Impact:
 
 - Documentation can give a false approval signal to maintainers and release tooling.

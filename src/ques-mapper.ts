@@ -387,7 +387,7 @@ const getOptions = (
         }
       } else if (choice.valueString) {
         code = choice.valueString;
-      } else if (choice.valueInteger) {
+      } else if (choice.valueInteger !== undefined) {
         code = choice.valueInteger;
       } else if (choice.valueDate) {
         code = choice.valueDate;
