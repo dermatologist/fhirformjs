@@ -418,11 +418,14 @@ const getOptions = (
       [])[0];
 
     if (coding?.code === EXTENSION_CHECKBOX) {
+      const jsonSchemaType =
+        ITEM_TYPE_TO_JSON_SCHEMA[item.type as unknown as QuestionnaireItemType] ||
+        "string";
       return {
         type: "array",
         uniqueItems: true,
         items: {
-          type: "string",
+          type: jsonSchemaType,
           ...options,
         },
       };
