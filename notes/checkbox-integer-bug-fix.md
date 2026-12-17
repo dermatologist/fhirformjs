@@ -74,7 +74,37 @@ if (coding?.code === EXTENSION_CHECKBOX) {
 
 ### After Fix
 - Test passes: `property.items.type` correctly returns `"integer"`
-- All existing tests continue to pass
+- All 67 tests pass (including 66 existing tests + 1 new regression test)
+- No regressions in existing functionality
+
+## Fix Applied
+
+Changed lines 417-429 in `src/ques-mapper.ts`:
+
+```typescript
+if (coding?.code === EXTENSION_CHECKBOX) {
+  const jsonSchemaType =
+    ITEM_TYPE_TO_JSON_SCHEMA[item.type as unknown as QuestionnaireItemType] ||
+    "string";
+  return {
+    type: "array",
+    uniqueItems: true,
+    items: {
+      type: jsonSchemaType,  // Now uses mapped type instead of hardcoded "string"
+      ...options,
+    },
+  };
+}
+```
+
+## Test Results
+
+```
+Test Suites: 4 passed, 4 total
+Tests:       67 passed, 67 total
+```
+
+All existing tests continue to pass, confirming no regressions.
 
 ## Files Changed
 
