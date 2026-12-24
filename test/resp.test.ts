@@ -412,5 +412,32 @@ describe("FhirJsonResp", () => {
       expect(result.item?.[0].answer).toEqual([]);
       expect(result.item?.[1].answer).toEqual([]);
     });
+
+    it("handles empty-to-selected transition without dropping the selection", () => {
+      const ff: Fform = FhirJsonForm(questionnaire);
+
+      // First, map an empty selection
+      const emptyResult = FhirJsonResp(
+        ff.model,
+        { symptoms: [], scores: [] },
+        ff.schema,
+      );
+
+      expect(emptyResult.item?.[0].answer).toEqual([]);
+      expect(emptyResult.item?.[1].answer).toEqual([]);
+
+      // Now map a non-empty selection on the same model
+      const selectedResult = FhirJsonResp(
+        emptyResult,
+        { symptoms: ["cough"], scores: [1] },
+        ff.schema,
+      );
+
+      // The selection should be preserved, not dropped
+      expect(selectedResult.item?.[0].answer).toEqual([
+        { valueCoding: { code: "cough", display: "Cough" } },
+      ]);
+      expect(selectedResult.item?.[1].answer).toEqual([{ valueInteger: 1 }]);
+    });
   });
 });
