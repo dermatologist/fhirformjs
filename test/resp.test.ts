@@ -350,4 +350,67 @@ describe("FhirJsonResp", () => {
       expect(item?.answer).toHaveLength(0);
     });
   });
+
+  describe("multiple answers", () => {
+    const checkbox = [
+      {
+        url: "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+        valueCodeableConcept: { coding: [{ code: "check-box" }] },
+      },
+    ];
+    const questionnaire: R4.IQuestionnaire = {
+      resourceType: "Questionnaire",
+      id: "multiple-answers",
+      item: [
+        {
+          linkId: "symptoms",
+          type: R4.Questionnaire_ItemTypeKind._choice,
+          repeats: true,
+          extension: checkbox,
+          answerOption: [
+            { valueCoding: { code: "cough", display: "Cough" } },
+            { valueCoding: { code: "fever", display: "Fever" } },
+            { valueCoding: { code: "rash", display: "Rash" } },
+          ],
+        },
+        {
+          linkId: "scores",
+          type: R4.Questionnaire_ItemTypeKind._integer,
+          repeats: true,
+          extension: checkbox,
+          answerOption: [{ valueInteger: 0 }, { valueInteger: 1 }],
+        },
+      ],
+    };
+
+    it("creates one answer for each selected option", () => {
+      const ff: Fform = FhirJsonForm(questionnaire);
+      const result = FhirJsonResp(
+        ff.model,
+        { symptoms: ["cough", "rash"], scores: [0, 1] },
+        ff.schema,
+      );
+
+      expect(result.item?.[0].answer).toEqual([
+        { valueCoding: { code: "cough", display: "Cough" } },
+        { valueCoding: { code: "rash", display: "Rash" } },
+      ]);
+      expect(result.item?.[1].answer).toEqual([
+        { valueInteger: 0 },
+        { valueInteger: 1 },
+      ]);
+    });
+
+    it("treats an empty selection as unanswered", () => {
+      const ff: Fform = FhirJsonForm(questionnaire);
+      const result = FhirJsonResp(
+        ff.model,
+        { symptoms: [], scores: [] },
+        ff.schema,
+      );
+
+      expect(result.item?.[0].answer).toEqual([]);
+      expect(result.item?.[1].answer).toEqual([]);
+    });
+  });
 });
