@@ -96,6 +96,9 @@ const processResponseItems = (
       : formValue !== undefined && formValue !== null && formValue !== "";
     if (hasValue) {
       // Item has a value - map it to the answer
+      if (!item.answer || item.answer.length === 0) {
+        initializeAnswer(item, itemType);
+      }
       mapAnswer(item, formValue, schemaProperties[linkId]);
     } else if (includeUnanswered) {
       // Keep empty answer if includeUnanswered is true
