@@ -151,16 +151,20 @@ const processItems = (
 
       // Process nested items
       if (item.item && item.item.length > 0) {
+        const groupRequired: string[] = [];
         processItems(
           item.item,
           groupProperty.properties!,
-          groupProperty.required || [],
+          groupRequired,
           uiSchema[linkId] as Record<string, FhirUiSchema>,
           groupResponseItem.item!, // Pass group's item array, not parent's
           valueSetResolver,
           includeDisplayItems,
           linkId,
         );
+        if (groupRequired.length > 0) {
+          groupProperty.required = groupRequired;
+        }
       }
 
       if (item.required) {
@@ -418,11 +422,14 @@ const getOptions = (
       [])[0];
 
     if (coding?.code === EXTENSION_CHECKBOX) {
+      const jsonSchemaType =
+        ITEM_TYPE_TO_JSON_SCHEMA[item.type as unknown as QuestionnaireItemType] ||
+        "string";
       return {
         type: "array",
         uniqueItems: true,
         items: {
-          type: "string",
+          type: jsonSchemaType,
           ...options,
         },
       };

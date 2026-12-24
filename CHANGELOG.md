@@ -2,10 +2,13 @@
 
 ## [Unreleased](https://github.com/dermatologist/fhirformjs/tree/HEAD)
 
-[Full Changelog](https://github.com/dermatologist/fhirformjs/compare/2.0.0...HEAD)
+[Full Changelog](https://github.com/dermatologist/fhirformjs/compare/2.0.1...HEAD)
 
 **Merged pull requests:**
 
+- Map multiple selected options to separate answers [\#246](https://github.com/dermatologist/fhirformjs/pull/246) ([erenkamil07](https://github.com/erenkamil07))
+- Keep required questions inside groups in the schema [\#245](https://github.com/dermatologist/fhirformjs/pull/245) ([erenkamil07](https://github.com/erenkamil07))
+- Fix checkbox extension to preserve item type for integer questions [\#244](https://github.com/dermatologist/fhirformjs/pull/244) ([dermatologist](https://github.com/dermatologist))
 - questionnaire: preserve zero integer answer options [\#243](https://github.com/dermatologist/fhirformjs/pull/243) ([janrakete](https://github.com/janrakete))
 - Feature/fix r4 spects 1 [\#242](https://github.com/dermatologist/fhirformjs/pull/242) ([dermatologist](https://github.com/dermatologist))
 - chore\(deps\): bump actions/setup-node from 6.1.0 to 6.3.0 [\#233](https://github.com/dermatologist/fhirformjs/pull/233) ([dependabot[bot]](https://github.com/apps/dependabot))
@@ -28,6 +31,10 @@
 - chore\(deps\): bump actions/checkout from 4 to 5 [\#210](https://github.com/dermatologist/fhirformjs/pull/210) ([dependabot[bot]](https://github.com/apps/dependabot))
 - chore\(deps-dev\): bump jest-watch-typeahead from 2.2.2 to 3.0.1 [\#209](https://github.com/dermatologist/fhirformjs/pull/209) ([dependabot[bot]](https://github.com/apps/dependabot))
 - chore\(deps-dev\): bump @types/jest from 29.5.14 to 30.0.0 [\#208](https://github.com/dermatologist/fhirformjs/pull/208) ([dependabot[bot]](https://github.com/apps/dependabot))
+
+## [2.0.1](https://github.com/dermatologist/fhirformjs/tree/2.0.1) (2026-12-15)
+
+[Full Changelog](https://github.com/dermatologist/fhirformjs/compare/2.0.0...2.0.1)
 
 ## [2.0.0](https://github.com/dermatologist/fhirformjs/tree/2.0.0) (2026-12-08)
 

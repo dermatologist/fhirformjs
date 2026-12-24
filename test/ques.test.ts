@@ -309,6 +309,41 @@ describe("FhirJsonForm", () => {
       expect(property.type).toBe("array");
       expect(property.uniqueItems).toBe(true);
     });
+
+    it("handles checkbox extension with integer type preserving integer items", () => {
+      const questionnaire: R4.IQuestionnaire = {
+        resourceType: "Questionnaire",
+        id: "integer-checkbox-test",
+        item: [
+          {
+            linkId: "1",
+            text: "Select all that apply (integer)",
+            type: R4.Questionnaire_ItemTypeKind._integer,
+            extension: [
+              {
+                url: "test",
+                valueCodeableConcept: {
+                  coding: [{ code: "check-box" }],
+                },
+              },
+            ],
+            answerOption: [
+              { valueInteger: 1 },
+              { valueInteger: 2 },
+              { valueInteger: 3 },
+            ],
+          },
+        ],
+      };
+
+      const ff: Fform = FhirJsonForm(questionnaire);
+      const property = ff.schema.properties["1"];
+
+      expect(property.type).toBe("array");
+      expect(property.uniqueItems).toBe(true);
+      expect(property.items?.type).toBe("integer");
+      expect(property.items?.enum).toEqual([1, 2, 3]);
+    });
   });
 
   describe("UI options from extensions", () => {
@@ -609,6 +644,58 @@ describe("FhirJsonForm", () => {
 
       expect(ff.schema.required).toContain("1");
       expect(ff.schema.required).not.toContain("2");
+    });
+
+    it("marks required fields inside nested groups", () => {
+      const questionnaire: R4.IQuestionnaire = {
+        resourceType: "Questionnaire",
+        id: "required-in-group-test",
+        item: [
+          {
+            linkId: "1",
+            type: R4.Questionnaire_ItemTypeKind._group,
+            item: [
+              {
+                linkId: "1.1",
+                type: R4.Questionnaire_ItemTypeKind._string,
+                required: true,
+              },
+              {
+                linkId: "1.2",
+                type: R4.Questionnaire_ItemTypeKind._group,
+                item: [
+                  {
+                    linkId: "1.2.1",
+                    type: R4.Questionnaire_ItemTypeKind._string,
+                    required: true,
+                  },
+                  {
+                    linkId: "1.2.2",
+                    type: R4.Questionnaire_ItemTypeKind._string,
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            linkId: "2",
+            type: R4.Questionnaire_ItemTypeKind._group,
+            item: [
+              {
+                linkId: "2.1",
+                type: R4.Questionnaire_ItemTypeKind._string,
+              },
+            ],
+          },
+        ],
+      };
+
+      const { schema } = FhirJsonForm(questionnaire);
+      const group = schema.properties!["1"];
+      expect(schema.required).toBeUndefined();
+      expect(group.required).toEqual(["1.1"]);
+      expect(group.properties!["1.2"].required).toEqual(["1.2.1"]);
+      expect(schema.properties!["2"].required).toBeUndefined();
     });
 
     it("marks required groups", () => {
