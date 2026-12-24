@@ -421,6 +421,7 @@ describe("FhirJsonResp", () => {
         ff.model,
         { symptoms: [], scores: [] },
         ff.schema,
+        { preserveOriginal: false },
       );
 
       expect(emptyResult.item?.[0].answer).toEqual([]);
@@ -431,6 +432,7 @@ describe("FhirJsonResp", () => {
         emptyResult,
         { symptoms: ["cough"], scores: [1] },
         ff.schema,
+        { preserveOriginal: false },
       );
 
       // The selection should be preserved, not dropped
