@@ -91,8 +91,14 @@ const processResponseItems = (
     const formValue = formData[linkId];
 
     // Handle the answer based on the item type
-    if (formValue !== undefined && formValue !== null && formValue !== "") {
+    const hasValue = Array.isArray(formValue)
+      ? formValue.length > 0
+      : formValue !== undefined && formValue !== null && formValue !== "";
+    if (hasValue) {
       // Item has a value - map it to the answer
+      if (!item.answer || item.answer.length === 0) {
+        initializeAnswer(item, itemType);
+      }
       mapAnswer(item, formValue, schemaProperties[linkId]);
     } else if (includeUnanswered) {
       // Keep empty answer if includeUnanswered is true
@@ -126,7 +132,8 @@ const processResponseItems = (
 };
 
 /**
- * Maps a form value to a FHIR answer.
+ * Maps a form value to FHIR answers. An array, e.g. from checkboxes, results
+ * in one answer for each value.
  */
 const mapAnswer = (
   item: R4.IQuestionnaireResponse_Item,
@@ -137,7 +144,6 @@ const mapAnswer = (
     return;
   }
 
-  const answer = item.answer[0];
   const itemType =
     (schemaProperty?.fhir?.itemType as QuestionnaireItemType) ||
     inferItemTypeFromAnswer(item);
@@ -147,14 +153,44 @@ const mapAnswer = (
     return;
   }
 
+  if (Array.isArray(formValue)) {
+    const template = JSON.stringify(item.answer[0]);
+    item.answer = formValue.map((value) => {
+      const answer: R4.IQuestionnaireResponse_Answer = JSON.parse(template);
+      setAnswerValue(answer, value, itemType, answerProperty, schemaProperty);
+      return answer;
+    });
+  } else {
+    setAnswerValue(
+      item.answer[0],
+      formValue,
+      itemType,
+      answerProperty,
+      schemaProperty,
+    );
+  }
+};
+
+/**
+ * Sets the value of a single FHIR answer.
+ */
+const setAnswerValue = (
+  answer: R4.IQuestionnaireResponse_Answer,
+  formValue: unknown,
+  itemType: QuestionnaireItemType,
+  answerProperty: string,
+  schemaProperty?: FhirJsonSchemaProperty,
+): void => {
   // Handle different value types
   if (
     itemType === QuestionnaireItemType.Choice ||
     itemType === QuestionnaireItemType.OpenChoice
   ) {
     // For choice items, map to coding
-    const enumValues = schemaProperty?.enum as unknown[];
-    const enumNames = schemaProperty?.enumNames as string[];
+    // Checkboxes have their options in the schema of the array items
+    const options = schemaProperty?.items ?? schemaProperty;
+    const enumValues = options?.enum as unknown[];
+    const enumNames = options?.enumNames as string[];
 
     if (enumValues && enumNames) {
       const valueIndex = enumValues.indexOf(formValue);

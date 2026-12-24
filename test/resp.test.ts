@@ -350,4 +350,96 @@ describe("FhirJsonResp", () => {
       expect(item?.answer).toHaveLength(0);
     });
   });
+
+  describe("multiple answers", () => {
+    const checkbox = [
+      {
+        url: "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+        valueCodeableConcept: { coding: [{ code: "check-box" }] },
+      },
+    ];
+    const questionnaire: R4.IQuestionnaire = {
+      resourceType: "Questionnaire",
+      id: "multiple-answers",
+      item: [
+        {
+          linkId: "symptoms",
+          type: R4.Questionnaire_ItemTypeKind._choice,
+          repeats: true,
+          extension: checkbox,
+          answerOption: [
+            { valueCoding: { code: "cough", display: "Cough" } },
+            { valueCoding: { code: "fever", display: "Fever" } },
+            { valueCoding: { code: "rash", display: "Rash" } },
+          ],
+        },
+        {
+          linkId: "scores",
+          type: R4.Questionnaire_ItemTypeKind._integer,
+          repeats: true,
+          extension: checkbox,
+          answerOption: [{ valueInteger: 0 }, { valueInteger: 1 }],
+        },
+      ],
+    };
+
+    it("creates one answer for each selected option", () => {
+      const ff: Fform = FhirJsonForm(questionnaire);
+      const result = FhirJsonResp(
+        ff.model,
+        { symptoms: ["cough", "rash"], scores: [0, 1] },
+        ff.schema,
+      );
+
+      expect(result.item?.[0].answer).toEqual([
+        { valueCoding: { code: "cough", display: "Cough" } },
+        { valueCoding: { code: "rash", display: "Rash" } },
+      ]);
+      expect(result.item?.[1].answer).toEqual([
+        { valueInteger: 0 },
+        { valueInteger: 1 },
+      ]);
+    });
+
+    it("treats an empty selection as unanswered", () => {
+      const ff: Fform = FhirJsonForm(questionnaire);
+      const result = FhirJsonResp(
+        ff.model,
+        { symptoms: [], scores: [] },
+        ff.schema,
+      );
+
+      expect(result.item?.[0].answer).toEqual([]);
+      expect(result.item?.[1].answer).toEqual([]);
+    });
+
+    it("handles empty-to-selected transition without dropping the selection", () => {
+      const ff: Fform = FhirJsonForm(questionnaire);
+
+      // First, map an empty selection
+      const emptyResult = FhirJsonResp(
+        ff.model,
+        { symptoms: [], scores: [] },
+        ff.schema,
+        { preserveOriginal: false },
+      );
+
+      expect(emptyResult.item?.[0].answer).toEqual([]);
+      expect(emptyResult.item?.[1].answer).toEqual([]);
+
+      // Now map a non-empty selection on the same model
+      const selectedResult = FhirJsonResp(
+        emptyResult,
+        { symptoms: ["cough"], scores: [1] },
+        ff.schema,
+        { preserveOriginal: false },
+      );
+
+      // The selection should be preserved, not dropped
+      expect(selectedResult.item?.[0].answer).toEqual([
+        { valueCoding: { code: "cough", display: "Cough" } },
+      ]);
+      expect(selectedResult.item?.[1].answer).toEqual([{ valueInteger: 1 }]);
+    });
+  });
 });
