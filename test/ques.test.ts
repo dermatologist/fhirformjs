@@ -646,6 +646,58 @@ describe("FhirJsonForm", () => {
       expect(ff.schema.required).not.toContain("2");
     });
 
+    it("marks required fields inside nested groups", () => {
+      const questionnaire: R4.IQuestionnaire = {
+        resourceType: "Questionnaire",
+        id: "required-in-group-test",
+        item: [
+          {
+            linkId: "1",
+            type: R4.Questionnaire_ItemTypeKind._group,
+            item: [
+              {
+                linkId: "1.1",
+                type: R4.Questionnaire_ItemTypeKind._string,
+                required: true,
+              },
+              {
+                linkId: "1.2",
+                type: R4.Questionnaire_ItemTypeKind._group,
+                item: [
+                  {
+                    linkId: "1.2.1",
+                    type: R4.Questionnaire_ItemTypeKind._string,
+                    required: true,
+                  },
+                  {
+                    linkId: "1.2.2",
+                    type: R4.Questionnaire_ItemTypeKind._string,
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            linkId: "2",
+            type: R4.Questionnaire_ItemTypeKind._group,
+            item: [
+              {
+                linkId: "2.1",
+                type: R4.Questionnaire_ItemTypeKind._string,
+              },
+            ],
+          },
+        ],
+      };
+
+      const { schema } = FhirJsonForm(questionnaire);
+      const group = schema.properties!["1"];
+      expect(schema.required).toBeUndefined();
+      expect(group.required).toEqual(["1.1"]);
+      expect(group.properties!["1.2"].required).toEqual(["1.2.1"]);
+      expect(schema.properties!["2"].required).toBeUndefined();
+    });
+
     it("marks required groups", () => {
       const questionnaire: R4.IQuestionnaire = {
         resourceType: "Questionnaire",
