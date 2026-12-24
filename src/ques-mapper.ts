@@ -151,16 +151,20 @@ const processItems = (
 
       // Process nested items
       if (item.item && item.item.length > 0) {
+        const groupRequired: string[] = [];
         processItems(
           item.item,
           groupProperty.properties!,
-          groupProperty.required || [],
+          groupRequired,
           uiSchema[linkId] as Record<string, FhirUiSchema>,
           groupResponseItem.item!, // Pass group's item array, not parent's
           valueSetResolver,
           includeDisplayItems,
           linkId,
         );
+        if (groupRequired.length > 0) {
+          groupProperty.required = groupRequired;
+        }
       }
 
       if (item.required) {
